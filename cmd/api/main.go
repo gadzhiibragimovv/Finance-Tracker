@@ -48,6 +48,7 @@ func main() {
 
 	// Создаём репозиторий
 	transactionRepo := repository.NewTransactionRepository(dbpool)
+	analyticsRepo := repository.NewAnalyticsRepository(dbpool)
 
 	// Читаем порт
 	port := os.Getenv("SERVER_PORT")
@@ -87,6 +88,21 @@ func main() {
 	r.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		deleteTransaction(w, r, transactionRepo)
 	}).Methods("DELETE")
+
+	// Общая статистика
+	r.HandleFunc("/api/v1/analytics/summary", func(w http.ResponseWriter, r *http.Request) {
+		getSummary(w, r, analyticsRepo)
+	}).Methods("GET")
+
+	// Статистика по категориям
+	r.HandleFunc("/api/v1/analytics/by-category", func(w http.ResponseWriter, r *http.Request) {
+		getCategoryStats(w, r, analyticsRepo)
+	}).Methods("GET")
+
+	// Тренды по месяцам
+	r.HandleFunc("/api/v1/analytics/trends", func(w http.ResponseWriter, r *http.Request) {
+		getMonthlyTrends(w, r, analyticsRepo)
+	}).Methods("GET")
 
 	// Запуск
 	fmt.Printf("Сервер запущен на порту %s\n", port)
@@ -234,4 +250,71 @@ func deleteTransaction(w http.ResponseWriter, r *http.Request, repo *repository.
 
 	// Возвращаем успешный статус (204 - No Content)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// getSummary - получает общую статистику
+func getSummary(w http.ResponseWriter, r *http.Request, repo *repository.AnalyticsRepository) {
+	userID := int64(1) // хардкодим пока
+
+	// Получаем статистику из БД
+	summary, err := repo.GetSummary(r.Context(), userID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Отправляем JSON
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(summary)
+}
+
+// getCategoryStats - получает статистику по категориям
+func getCategoryStats(w http.ResponseWriter, r *http.Request, repo *repository.AnalyticsRepository) {
+	userID := int64(1)
+
+	// Читаем тип из query параметра (?type=expense)
+	transactionType := r.URL.Query().Get("type")
+
+	// Если не указан - по умолчанию expense (расходы)
+	if transactionType == "" {
+		transactionType = "expense"
+	}
+
+	// Получаем статистику
+	stats, err := repo.GetByCategory(r.Context(), userID, transactionType)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Если пусто - возвращаем пустой массив
+	if stats == nil {
+		stats = []models.CategoryStats{}
+	}
+
+	// Отправляем JSON
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(stats)
+}
+
+// getMonthlyTrends - получает тренды по месяцам
+func getMonthlyTrends(w http.ResponseWriter, r *http.Request, repo *repository.AnalyticsRepository) {
+	userID := int64(1)
+	months := 6 // по умолчанию последние 6 месяцев
+
+	// Получаем тренды
+	trends, err := repo.GetMonthlyTrends(r.Context(), userID, months)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Если пусто - возвращаем пустой массив
+	if trends == nil {
+		trends = []models.MonthlyTrend{}
+	}
+
+	// Отправляем JSON
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(trends)
 }
