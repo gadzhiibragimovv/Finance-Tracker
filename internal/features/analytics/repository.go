@@ -1,9 +1,7 @@
-package repository
+package analytics
 
 import (
 	"context"
-
-	"finance-tracker/internal/models"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -19,8 +17,8 @@ func NewAnalyticsRepository(db *pgxpool.Pool) *AnalyticsRepository {
 }
 
 // GetSummary - получает общую статистику пользователя
-func (r *AnalyticsRepository) GetSummary(ctx context.Context, userID int64) (*models.Summary, error) {
-	var summary models.Summary
+func (r *AnalyticsRepository) GetSummary(ctx context.Context, userID int64) (*Summary, error) {
+	var summary Summary
 
 	// Запрос 1: Сколько всего заработал (доходы)
 	query1 := `SELECT SUM(amount) FROM transactions WHERE user_id = $1 AND type = 'income'`
@@ -41,7 +39,7 @@ func (r *AnalyticsRepository) GetSummary(ctx context.Context, userID int64) (*mo
 }
 
 // GetByCategory - получает статистику по категориям
-func (r *AnalyticsRepository) GetByCategory(ctx context.Context, userID int64, transactionType string) ([]models.CategoryStats, error) {
+func (r *AnalyticsRepository) GetByCategory(ctx context.Context, userID int64, transactionType string) ([]CategoryStats, error) {
 	// Группируем транзакции по категориям и считаем суммы
 	// Например: "Продукты" - 5000, "Транспорт" - 2000
 	query := `
@@ -58,11 +56,11 @@ func (r *AnalyticsRepository) GetByCategory(ctx context.Context, userID int64, t
 	}
 	defer rows.Close()
 
-	var stats []models.CategoryStats
+	var stats []CategoryStats
 
 	// Читаем каждую категорию
 	for rows.Next() {
-		var s models.CategoryStats
+		var s CategoryStats
 		rows.Scan(&s.Category, &s.Amount, &s.Count)
 		stats = append(stats, s)
 	}
@@ -71,7 +69,7 @@ func (r *AnalyticsRepository) GetByCategory(ctx context.Context, userID int64, t
 }
 
 // GetMonthlyTrends - получает статистику по месяцам
-func (r *AnalyticsRepository) GetMonthlyTrends(ctx context.Context, userID int64, months int) ([]models.MonthlyTrend, error) {
+func (r *AnalyticsRepository) GetMonthlyTrends(ctx context.Context, userID int64, months int) ([]MonthlyTrend, error) {
 	// Группируем транзакции по месяцам
 	// Например: "2026-01" - доход 50000, расход 30000
 	//           "2026-02" - доход 55000, расход 35000
@@ -92,11 +90,11 @@ func (r *AnalyticsRepository) GetMonthlyTrends(ctx context.Context, userID int64
 	}
 	defer rows.Close()
 
-	var trends []models.MonthlyTrend
+	var trends []MonthlyTrend
 
 	// Читаем каждый месяц
 	for rows.Next() {
-		var t models.MonthlyTrend
+		var t MonthlyTrend
 		rows.Scan(&t.Month, &t.Income, &t.Expense)
 
 		// Баланс за месяц
