@@ -1,4 +1,4 @@
-package models
+package analytics
 
 // Summary - общая статистика по финансам
 type Summary struct {

@@ -1,10 +1,8 @@
-package repository
+package transactions
 
 import (
 	"context"
 	"fmt"
-
-	"finance-tracker/internal/models"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -21,7 +19,7 @@ func NewTransactionRepository(db *pgxpool.Pool) *TransactionRepository {
 
 // Create - сохраняет новую транзакцию в БД
 // Возвращает ID созданной транзакции
-func (r *TransactionRepository) Create(ctx context.Context, t *models.Transaction) (int64, error) {
+func (r *TransactionRepository) Create(ctx context.Context, t *Transaction) (int64, error) {
 	// SQL запрос для вставки данных
 	// RETURNING id - вернёт ID созданной записи
 	query := `
@@ -49,7 +47,7 @@ func (r *TransactionRepository) Create(ctx context.Context, t *models.Transactio
 }
 
 // GetAll - получает все транзакции пользователя из БД
-func (r *TransactionRepository) GetAll(ctx context.Context, userID int64) ([]models.Transaction, error) {
+func (r *TransactionRepository) GetAll(ctx context.Context, userID int64) ([]Transaction, error) {
 	// SQL запрос для получения всех транзакций пользователя
 	// ORDER BY date DESC - сортировка по дате (новые первыми)
 	query := `
@@ -67,11 +65,11 @@ func (r *TransactionRepository) GetAll(ctx context.Context, userID int64) ([]mod
 	defer rows.Close() // обязательно закрываем после использования
 
 	// Создаём слайс для результатов
-	var transactions []models.Transaction
+	var transactions []Transaction
 
 	// Проходим по всем строкам результата
 	for rows.Next() {
-		var t models.Transaction
+		var t Transaction
 
 		// Сканируем данные из строки в структуру
 		err := rows.Scan(
@@ -101,7 +99,7 @@ func (r *TransactionRepository) GetAll(ctx context.Context, userID int64) ([]mod
 }
 
 // GetByID - получает одну транзакцию по ID
-func (r *TransactionRepository) GetByID(ctx context.Context, id int64) (*models.Transaction, error) {
+func (r *TransactionRepository) GetByID(ctx context.Context, id int64) (*Transaction, error) {
 	// SQL запрос для получения одной транзакции
 	query := `
 		SELECT id, user_id, amount, type, category, description, date, created_at
@@ -109,7 +107,7 @@ func (r *TransactionRepository) GetByID(ctx context.Context, id int64) (*models.
 		WHERE id = $1
 	`
 
-	var t models.Transaction
+	var t Transaction
 
 	// QueryRow - для получения одной строки
 	err := r.db.QueryRow(ctx, query, id).Scan(
@@ -131,7 +129,7 @@ func (r *TransactionRepository) GetByID(ctx context.Context, id int64) (*models.
 }
 
 // Update - обновляет существующую транзакцию
-func (r *TransactionRepository) Update(ctx context.Context, t *models.Transaction) error {
+func (r *TransactionRepository) Update(ctx context.Context, t *Transaction) error {
 	// SQL запрос для обновления данных
 	query := `
 		UPDATE transactions
