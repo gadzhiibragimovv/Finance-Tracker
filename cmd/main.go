@@ -49,6 +49,8 @@ func main() {
 	transactionRepo := transactions.NewTransactionRepository(dbpool)
 	analyticsRepo := analytics.NewAnalyticsRepository(dbpool)
 	authRepo := auth.NewRepository(dbpool)
+	transactionHandler := transactions.NewHandler(transactionRepo)
+	analyticsHandler := analytics.NewHandler(analyticsRepo)
 
 	// Создаём handlers
 	authHandler := auth.NewHandler(authRepo)
@@ -77,38 +79,22 @@ func main() {
 	auth.Use(middleware.AuthMiddleware)
 
 	// Transactions endpoints
-	auth.HandleFunc("/api/v1/transactions", func(w http.ResponseWriter, r *http.Request) {
-		transactions.GetTransactions(w, r, transactionRepo)
-	}).Methods("GET")
+	auth.HandleFunc("/api/v1/transactions", transactionHandler.GetTransactions).Methods("GET")
 
-	auth.HandleFunc("/api/v1/transactions", func(w http.ResponseWriter, r *http.Request) {
-		transactions.CreateTransaction(w, r, transactionRepo)
-	}).Methods("POST")
+	auth.HandleFunc("/api/v1/transactions", transactionHandler.CreateTransaction).Methods("POST")
 
-	auth.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
-		transactions.GetTransactionByID(w, r, transactionRepo)
-	}).Methods("GET")
+	auth.HandleFunc("/api/v1/transactions/{id}", transactionHandler.GetTransactionByID).Methods("GET")
 
-	auth.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
-		transactions.UpdateTransaction(w, r, transactionRepo)
-	}).Methods("PUT")
+	auth.HandleFunc("/api/v1/transactions/{id}", transactionHandler.UpdateTransaction).Methods("PUT")
 
-	auth.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
-		transactions.DeleteTransaction(w, r, transactionRepo)
-	}).Methods("DELETE")
+	auth.HandleFunc("/api/v1/transactions/{id}", transactionHandler.DeleteTransaction).Methods("DELETE")
 
 	// Analytics endpoints
-	auth.HandleFunc("/api/v1/analytics/summary", func(w http.ResponseWriter, r *http.Request) {
-		analytics.GetSummary(w, r, analyticsRepo)
-	}).Methods("GET")
+	auth.HandleFunc("/api/v1/analytics/summary", analyticsHandler.GetSummary).Methods("GET")
 
-	auth.HandleFunc("/api/v1/analytics/by-category", func(w http.ResponseWriter, r *http.Request) {
-		analytics.GetCategoryStats(w, r, analyticsRepo)
-	}).Methods("GET")
+	auth.HandleFunc("/api/v1/analytics/by-category", analyticsHandler.GetCategoryStats).Methods("GET")
 
-	auth.HandleFunc("/api/v1/analytics/trends", func(w http.ResponseWriter, r *http.Request) {
-		analytics.GetMonthlyTrends(w, r, analyticsRepo)
-	}).Methods("GET")
+	auth.HandleFunc("/api/v1/analytics/trends", analyticsHandler.GetMonthlyTrends).Methods("GET")
 
 	// Запуск
 	fmt.Printf("Сервер запущен на порту %s\n", port)

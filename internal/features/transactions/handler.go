@@ -10,9 +10,17 @@ import (
 	"github.com/gorilla/mux"
 )
 
+type Handler struct {
+	repo *TransactionRepository
+}
+
+func NewHandler(repo *TransactionRepository) *Handler {
+	return &Handler{repo: repo}
+}
+
 // getTransactions - получает транзакции из БД
 // Теперь принимает repo как параметр
-func GetTransactions(w http.ResponseWriter, r *http.Request, repo *TransactionRepository) {
+func (h *Handler) GetTransactions(w http.ResponseWriter, r *http.Request) {
 	// Достаём userID из context
 	ctx := r.Context()
 	userID, ok := middleware.GetUserID(ctx)
@@ -22,7 +30,7 @@ func GetTransactions(w http.ResponseWriter, r *http.Request, repo *TransactionRe
 	}
 
 	// Читаем из БД
-	transactions, err := repo.GetAll(r.Context(), int64(userID))
+	transactions, err := h.repo.GetAll(r.Context(), int64(userID))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -40,7 +48,7 @@ func GetTransactions(w http.ResponseWriter, r *http.Request, repo *TransactionRe
 
 // createTransaction - создаёт транзакцию
 // Теперь принимает repo как параметр
-func CreateTransaction(w http.ResponseWriter, r *http.Request, repo *TransactionRepository) {
+func (h *Handler) CreateTransaction(w http.ResponseWriter, r *http.Request) {
 	var transaction Transaction
 
 	// Читаем JSON из запроса
@@ -65,7 +73,7 @@ func CreateTransaction(w http.ResponseWriter, r *http.Request, repo *Transaction
 	}
 
 	// Сохраняем в БД
-	id, err := repo.Create(r.Context(), &transaction)
+	id, err := h.repo.Create(r.Context(), &transaction)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -80,7 +88,7 @@ func CreateTransaction(w http.ResponseWriter, r *http.Request, repo *Transaction
 }
 
 // getTransactionByID - получает одну транзакцию по ID
-func GetTransactionByID(w http.ResponseWriter, r *http.Request, repo *TransactionRepository) {
+func (h *Handler) GetTransactionByID(w http.ResponseWriter, r *http.Request) {
 	// Получаем ID из URL параметра
 	vars := mux.Vars(r)
 	id := vars["id"]
@@ -101,7 +109,7 @@ func GetTransactionByID(w http.ResponseWriter, r *http.Request, repo *Transactio
 	}
 
 	// Получаем транзакцию из БД
-	transaction, err := repo.GetByID(r.Context(), transactionID)
+	transaction, err := h.repo.GetByID(r.Context(), transactionID)
 	if err != nil {
 		http.Error(w, "Transaction not found", http.StatusNotFound)
 		return
@@ -119,7 +127,7 @@ func GetTransactionByID(w http.ResponseWriter, r *http.Request, repo *Transactio
 }
 
 // updateTransaction - обновляет транзакцию
-func UpdateTransaction(w http.ResponseWriter, r *http.Request, repo *TransactionRepository) {
+func (h *Handler) UpdateTransaction(w http.ResponseWriter, r *http.Request) {
 	// Получаем ID из URL параметра
 	vars := mux.Vars(r)
 	id := vars["id"]
@@ -150,7 +158,7 @@ func UpdateTransaction(w http.ResponseWriter, r *http.Request, repo *Transaction
 	transaction.UserID = int64(userID)
 
 	// Обновляем в БД
-	if err := repo.Update(r.Context(), &transaction); err != nil {
+	if err := h.repo.Update(r.Context(), &transaction); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -161,7 +169,7 @@ func UpdateTransaction(w http.ResponseWriter, r *http.Request, repo *Transaction
 }
 
 // deleteTransaction - удаляет транзакцию
-func DeleteTransaction(w http.ResponseWriter, r *http.Request, repo *TransactionRepository) {
+func (h *Handler) DeleteTransaction(w http.ResponseWriter, r *http.Request) {
 	// Получаем ID из URL
 	vars := mux.Vars(r)
 	id := vars["id"]
@@ -181,7 +189,7 @@ func DeleteTransaction(w http.ResponseWriter, r *http.Request, repo *Transaction
 	}
 
 	// Удаляем из БД
-	if err := repo.Delete(r.Context(), transactionID, int64(userID)); err != nil {
+	if err := h.repo.Delete(r.Context(), transactionID, int64(userID)); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}

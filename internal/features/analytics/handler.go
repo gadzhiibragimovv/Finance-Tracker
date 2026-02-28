@@ -6,8 +6,16 @@ import (
 	"net/http"
 )
 
+type Handler struct {
+	repo *AnalyticsRepository
+}
+
+func NewHandler(repo *AnalyticsRepository) *Handler {
+	return &Handler{repo: repo}
+}
+
 // getSummary - получает общую статистику
-func GetSummary(w http.ResponseWriter, r *http.Request, repo *AnalyticsRepository) {
+func (h *Handler) GetSummary(w http.ResponseWriter, r *http.Request) {
 	// Достаём userID из context
 	ctx := r.Context()
 	userID, ok := middleware.GetUserID(ctx)
@@ -17,7 +25,7 @@ func GetSummary(w http.ResponseWriter, r *http.Request, repo *AnalyticsRepositor
 	}
 
 	// Получаем статистику из БД
-	summary, err := repo.GetSummary(r.Context(), int64(userID))
+	summary, err := h.repo.GetSummary(r.Context(), int64(userID))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -29,7 +37,7 @@ func GetSummary(w http.ResponseWriter, r *http.Request, repo *AnalyticsRepositor
 }
 
 // getCategoryStats - получает статистику по категориям
-func GetCategoryStats(w http.ResponseWriter, r *http.Request, repo *AnalyticsRepository) {
+func (h *Handler) GetCategoryStats(w http.ResponseWriter, r *http.Request) {
 	// Достаём userID из context
 	ctx := r.Context()
 	userID, ok := middleware.GetUserID(ctx)
@@ -47,7 +55,7 @@ func GetCategoryStats(w http.ResponseWriter, r *http.Request, repo *AnalyticsRep
 	}
 
 	// Получаем статистику
-	stats, err := repo.GetByCategory(r.Context(), int64(userID), transactionType)
+	stats, err := h.repo.GetByCategory(r.Context(), int64(userID), transactionType)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -64,7 +72,7 @@ func GetCategoryStats(w http.ResponseWriter, r *http.Request, repo *AnalyticsRep
 }
 
 // getMonthlyTrends - получает тренды по месяцам
-func GetMonthlyTrends(w http.ResponseWriter, r *http.Request, repo *AnalyticsRepository) {
+func (h *Handler) GetMonthlyTrends(w http.ResponseWriter, r *http.Request) {
 	// Достаём userID из context
 	ctx := r.Context()
 	userID, ok := middleware.GetUserID(ctx)
@@ -75,7 +83,7 @@ func GetMonthlyTrends(w http.ResponseWriter, r *http.Request, repo *AnalyticsRep
 	months := 6 // по умолчанию последние 6 месяцев
 
 	// Получаем тренды
-	trends, err := repo.GetMonthlyTrends(r.Context(), int64(userID), months)
+	trends, err := h.repo.GetMonthlyTrends(r.Context(), int64(userID), months)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
