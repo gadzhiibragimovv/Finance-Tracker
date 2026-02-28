@@ -2,15 +2,22 @@ package analytics
 
 import (
 	"encoding/json"
+	"finance-tracker/internal/middleware"
 	"net/http"
 )
 
 // getSummary - получает общую статистику
 func GetSummary(w http.ResponseWriter, r *http.Request, repo *AnalyticsRepository) {
-	userID := int64(1) // хардкодим пока
+	// Достаём userID из context
+	ctx := r.Context()
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 
 	// Получаем статистику из БД
-	summary, err := repo.GetSummary(r.Context(), userID)
+	summary, err := repo.GetSummary(r.Context(), int64(userID))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -23,7 +30,13 @@ func GetSummary(w http.ResponseWriter, r *http.Request, repo *AnalyticsRepositor
 
 // getCategoryStats - получает статистику по категориям
 func GetCategoryStats(w http.ResponseWriter, r *http.Request, repo *AnalyticsRepository) {
-	userID := int64(1)
+	// Достаём userID из context
+	ctx := r.Context()
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 
 	// Читаем тип из query параметра (?type=expense)
 	transactionType := r.URL.Query().Get("type")
@@ -34,7 +47,7 @@ func GetCategoryStats(w http.ResponseWriter, r *http.Request, repo *AnalyticsRep
 	}
 
 	// Получаем статистику
-	stats, err := repo.GetByCategory(r.Context(), userID, transactionType)
+	stats, err := repo.GetByCategory(r.Context(), int64(userID), transactionType)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -52,11 +65,17 @@ func GetCategoryStats(w http.ResponseWriter, r *http.Request, repo *AnalyticsRep
 
 // getMonthlyTrends - получает тренды по месяцам
 func GetMonthlyTrends(w http.ResponseWriter, r *http.Request, repo *AnalyticsRepository) {
-	userID := int64(1)
+	// Достаём userID из context
+	ctx := r.Context()
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 	months := 6 // по умолчанию последние 6 месяцев
 
 	// Получаем тренды
-	trends, err := repo.GetMonthlyTrends(r.Context(), userID, months)
+	trends, err := repo.GetMonthlyTrends(r.Context(), int64(userID), months)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

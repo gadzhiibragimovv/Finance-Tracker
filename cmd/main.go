@@ -9,7 +9,9 @@ import (
 
 	"finance-tracker/internal/database"
 	"finance-tracker/internal/features/analytics"
+	"finance-tracker/internal/features/auth"
 	"finance-tracker/internal/features/transactions"
+	"finance-tracker/internal/middleware"
 
 	"github.com/gorilla/mux"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -46,6 +48,10 @@ func main() {
 	// Создаём репозиторий
 	transactionRepo := transactions.NewTransactionRepository(dbpool)
 	analyticsRepo := analytics.NewAnalyticsRepository(dbpool)
+	authRepo := auth.NewRepository(dbpool)
+
+	// Создаём handlers
+	authHandler := auth.NewHandler(authRepo)
 
 	// Читаем порт
 	port := os.Getenv("SERVER_PORT")
@@ -62,37 +68,45 @@ func main() {
 		w.Write([]byte("OK"))
 	})
 
+	// Auth endpoints (БЕЗ авторизации - публичные)
+	r.HandleFunc("/api/v1/auth/register", authHandler.Register).Methods("POST")
+	r.HandleFunc("/api/v1/auth/login", authHandler.Login).Methods("POST")
+
+	// Создаём подроутер для защищённых маршрутов
+	auth := r.PathPrefix("/").Subrouter()
+	auth.Use(middleware.AuthMiddleware)
+
 	// Transactions endpoints
-	r.HandleFunc("/api/v1/transactions", func(w http.ResponseWriter, r *http.Request) {
+	auth.HandleFunc("/api/v1/transactions", func(w http.ResponseWriter, r *http.Request) {
 		transactions.GetTransactions(w, r, transactionRepo)
 	}).Methods("GET")
 
-	r.HandleFunc("/api/v1/transactions", func(w http.ResponseWriter, r *http.Request) {
+	auth.HandleFunc("/api/v1/transactions", func(w http.ResponseWriter, r *http.Request) {
 		transactions.CreateTransaction(w, r, transactionRepo)
 	}).Methods("POST")
 
-	r.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
+	auth.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		transactions.GetTransactionByID(w, r, transactionRepo)
 	}).Methods("GET")
 
-	r.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
+	auth.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		transactions.UpdateTransaction(w, r, transactionRepo)
 	}).Methods("PUT")
 
-	r.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
+	auth.HandleFunc("/api/v1/transactions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		transactions.DeleteTransaction(w, r, transactionRepo)
 	}).Methods("DELETE")
 
 	// Analytics endpoints
-	r.HandleFunc("/api/v1/analytics/summary", func(w http.ResponseWriter, r *http.Request) {
+	auth.HandleFunc("/api/v1/analytics/summary", func(w http.ResponseWriter, r *http.Request) {
 		analytics.GetSummary(w, r, analyticsRepo)
 	}).Methods("GET")
 
-	r.HandleFunc("/api/v1/analytics/by-category", func(w http.ResponseWriter, r *http.Request) {
+	auth.HandleFunc("/api/v1/analytics/by-category", func(w http.ResponseWriter, r *http.Request) {
 		analytics.GetCategoryStats(w, r, analyticsRepo)
 	}).Methods("GET")
 
-	r.HandleFunc("/api/v1/analytics/trends", func(w http.ResponseWriter, r *http.Request) {
+	auth.HandleFunc("/api/v1/analytics/trends", func(w http.ResponseWriter, r *http.Request) {
 		analytics.GetMonthlyTrends(w, r, analyticsRepo)
 	}).Methods("GET")
 

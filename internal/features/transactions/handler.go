@@ -2,6 +2,7 @@ package transactions
 
 import (
 	"encoding/json"
+	"finance-tracker/internal/middleware"
 	"net/http"
 	"strconv"
 	"time"
@@ -12,10 +13,16 @@ import (
 // getTransactions - получает транзакции из БД
 // Теперь принимает repo как параметр
 func GetTransactions(w http.ResponseWriter, r *http.Request, repo *TransactionRepository) {
-	userID := int64(1)
+	// Достаём userID из context
+	ctx := r.Context()
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 
 	// Читаем из БД
-	transactions, err := repo.GetAll(r.Context(), userID)
+	transactions, err := repo.GetAll(r.Context(), int64(userID))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -42,8 +49,15 @@ func CreateTransaction(w http.ResponseWriter, r *http.Request, repo *Transaction
 		return
 	}
 
-	// Устанавливаем значения
-	transaction.UserID = 1
+	// Достаём userID из context
+	ctx := r.Context()
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	transaction.UserID = int64(userID)
+
 	transaction.CreatedAt = time.Now()
 
 	if transaction.Date.IsZero() {
@@ -78,10 +92,24 @@ func GetTransactionByID(w http.ResponseWriter, r *http.Request, repo *Transactio
 		return
 	}
 
+	// Достаём userID из context
+	ctx := r.Context()
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	// Получаем транзакцию из БД
 	transaction, err := repo.GetByID(r.Context(), transactionID)
 	if err != nil {
 		http.Error(w, "Transaction not found", http.StatusNotFound)
+		return
+	}
+
+	// Проверяем что транзакция принадлежит текущему пользователю
+	if transaction.UserID != int64(userID) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 
@@ -112,7 +140,14 @@ func UpdateTransaction(w http.ResponseWriter, r *http.Request, repo *Transaction
 
 	// Устанавливаем ID и UserID
 	transaction.ID = transactionID
-	transaction.UserID = 1
+	// Достаём userID из context
+	ctx := r.Context()
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	transaction.UserID = int64(userID)
 
 	// Обновляем в БД
 	if err := repo.Update(r.Context(), &transaction); err != nil {
@@ -137,10 +172,16 @@ func DeleteTransaction(w http.ResponseWriter, r *http.Request, repo *Transaction
 		return
 	}
 
-	userID := int64(1)
+	// Достаём userID из context
+	ctx := r.Context()
+	userID, ok := middleware.GetUserID(ctx)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 
 	// Удаляем из БД
-	if err := repo.Delete(r.Context(), transactionID, userID); err != nil {
+	if err := repo.Delete(r.Context(), transactionID, int64(userID)); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
